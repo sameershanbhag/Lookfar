@@ -9,5 +9,8 @@ swift build -c release --package-path "$PKG" --product lookfar-helper
 BIN_DIR="$(swift build -c release --package-path "$PKG" --show-bin-path)"
 
 mkdir -p build/bin
-cp "$BIN_DIR/lookfar-helper" build/bin/lookfar-helper
+# Copy then rename, never overwrite in place: macOS caches a binary's code signature per file,
+# and running a file whose bytes changed underneath it gets the process killed (SIGKILL).
+cp "$BIN_DIR/lookfar-helper" build/bin/lookfar-helper.tmp
+mv -f build/bin/lookfar-helper.tmp build/bin/lookfar-helper
 file build/bin/lookfar-helper

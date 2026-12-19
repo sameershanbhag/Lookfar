@@ -29,6 +29,12 @@ describe('normalizeSettings', () => {
     expect(s.blink.everyMinutes).toBe(10);
   });
 
+  it('accepts only known DDC states', () => {
+    expect(normalizeSettings({ monitor: { ddc: 'works' } }).monitor.ddc).toBe('works');
+    expect(normalizeSettings({ monitor: { ddc: '19:00' } }).monitor.ddc).toBe('untested');
+    expect(normalizeSettings({ monitor: { brightness: 140 } }).monitor.brightness).toBe(100);
+  });
+
   it('does not share objects with the defaults', () => {
     const s = normalizeSettings({});
     s.breaks.intervalMinutes = 99;

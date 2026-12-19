@@ -1,4 +1,5 @@
 import Foundation
+import IOKit
 import LookfarCore
 
 // lookfar-helper: reads one JSON request per line on stdin, writes one JSON response per line
@@ -39,6 +40,34 @@ dispatcher.register("setFilter") { args in
     let params = FilterParams(args: args)
     let displays = screenFilter.apply(params)
     return .object(["displays": .number(Double(displays)), "identity": .bool(params.isIdentity)])
+}
+
+// DDC runs on its own queue: each I²C call blocks for tens of milliseconds.
+let ddc = DDC()
+let ddcQueue = DispatchQueue(label: "lookfar.ddc")
+
+dispatcher.registerAsync("ddcSetBrightness") { args, reply in
+    let value = UInt16(min(100, max(0, (args["value"]?.doubleValue ?? 50).rounded())))
+    ddcQueue.async {
+        let results = ddc.set(DDCPacket.brightness, value: value)
+        reply(.success(.object([
+            "value": .number(Double(value)),
+            "displays": .number(Double(results.count)),
+            "sent": .bool(!results.isEmpty && results.allSatisfy { $0 == kIOReturnSuccess }),
+            "results": .array(results.map { .string(hexCode($0)) }),
+        ])))
+    }
+}
+
+dispatcher.registerAsync("ddcGetBrightness") { _, reply in
+    ddcQueue.async {
+        switch ddc.get(DDCPacket.brightness) {
+        case let .value(current, max):
+            reply(.success(.object(["value": .number(Double(current)), "max": .number(Double(max))])))
+        case let .failed(code):
+            reply(.failure(Dispatcher.CommandError("no DDC reply (\(hexCode(code)))")))
+        }
+    }
 }
 
 dispatcher.register("readGamma") { _ in

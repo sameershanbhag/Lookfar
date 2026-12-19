@@ -27,10 +27,19 @@ export interface FilterSettings {
   scheduledWarmth: number;
 }
 
+/** Whether the external monitor took a DDC brightness write, as the user saw it. */
+export type DdcStatus = 'untested' | 'works' | 'unavailable';
+
+export interface MonitorSettings {
+  ddc: DdcStatus;
+  brightness: number; // 0..100, the last value Lookfar set (most monitors cannot be read back)
+}
+
 export interface Settings {
   breaks: BreakSettings;
   blink: BlinkSettings;
   filter: FilterSettings;
+  monitor: MonitorSettings;
   openAtLogin: boolean;
 }
 
@@ -58,6 +67,10 @@ export const DEFAULT_SETTINGS: Settings = {
     scheduleOff: '07:00',
     scheduledWarmth: 0.6,
   },
+  monitor: {
+    ddc: 'untested',
+    brightness: 70,
+  },
   openAtLogin: false,
 };
 
@@ -72,6 +85,11 @@ const LIMITS: Record<string, [number, number]> = {
   'filter.warmth': [0, 1],
   'filter.dim': [0, 1],
   'filter.scheduledWarmth': [0, 1],
+  'monitor.brightness': [0, 100],
+};
+
+const CHOICES: Record<string, readonly string[]> = {
+  'monitor.ddc': ['untested', 'works', 'unavailable'],
 };
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -104,7 +122,8 @@ export function normalizeSettings(stored: unknown): Settings {
         const [min, max] = LIMITS[`${group}.${key}`] ?? [-Infinity, Infinity];
         defaults[key] = Math.min(max, Math.max(min, value));
       } else if (typeof value === 'string') {
-        if (TIME.test(value)) defaults[key] = value;
+        const choices = CHOICES[`${group}.${key}`];
+        if (choices ? choices.includes(value) : TIME.test(value)) defaults[key] = value;
       } else {
         defaults[key] = value;
       }

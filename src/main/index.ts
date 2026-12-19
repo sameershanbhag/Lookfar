@@ -2,6 +2,7 @@ import { app, Menu, MenuItemConstructorOptions, nativeImage, Tray } from 'electr
 import { join } from 'node:path';
 import { BlinkScheduler } from './blink';
 import { BreakController } from './breaks';
+import { MonitorBrightness } from './ddc';
 import { debugAction } from './debug';
 import { FilterController } from './filter';
 import { HelperClient } from './helper';
@@ -34,6 +35,7 @@ const helper = new HelperClient(resourcePath('bin', 'lookfar-helper'), app.getVe
 const blink = new BlinkScheduler(helper, () => refreshMenu());
 const breaks = new BreakController();
 const filter = new FilterController(helper);
+const monitor = new MonitorBrightness(helper);
 
 let tray: Tray | null = null;
 let quitting = false;
@@ -76,6 +78,15 @@ const WARMTH_PRESETS: [string, number][] = [
   ['Light', 0.3],
   ['Medium', 0.6],
   ['Strong', 0.85],
+];
+const MONITOR_PRESETS: [string, number][] = [
+  ['10%', 10],
+  ['25%', 25],
+  ['40%', 40],
+  ['55%', 55],
+  ['70%', 70],
+  ['85%', 85],
+  ['100%', 100],
 ];
 const DIM_PRESETS: [string, number][] = [
   ['Off', 0],
@@ -146,6 +157,48 @@ function screenItems(): MenuItemConstructorOptions[] {
   ];
 }
 
+function monitorItems(): MenuItemConstructorOptions[] {
+  const m = settings.get().monitor;
+  const ready = helper.status === 'ok' && !monitor.testing;
+  if (m.ddc === 'works') {
+    return [
+      {
+        label: 'Monitor Brightness',
+        submenu: [
+          ...MONITOR_PRESETS.map(([label, value]): MenuItemConstructorOptions => ({
+            label,
+            type: 'radio',
+            checked: m.brightness === value,
+            click: () => {
+              settings.update((d) => void (d.monitor.brightness = value));
+              monitor.set(value);
+            },
+          })),
+          { type: 'separator' },
+          {
+            label: 'Stop Using Monitor Brightness',
+            click: () => settings.update((d) => void (d.monitor.ddc = 'untested')),
+          },
+        ],
+      },
+    ];
+  }
+  return [
+    ...(m.ddc === 'unavailable'
+      ? [{ label: 'Hardware brightness isn’t available on this display', enabled: false }]
+      : []),
+    {
+      label: monitor.testing
+        ? 'Testing Monitor Brightness…'
+        : m.ddc === 'unavailable'
+          ? 'Test Monitor Brightness Again…'
+          : 'Test Monitor Brightness Control…',
+      enabled: ready,
+      click: () => void monitor.runTest(),
+    },
+  ];
+}
+
 function blinkItems(): MenuItemConstructorOptions[] {
   const s = settings.get().blink;
   const denied = blink.cameraState === 'denied';
@@ -194,6 +247,7 @@ function buildMenu(): Menu {
     ...breakItems(),
     { type: 'separator' },
     ...screenItems(),
+    ...monitorItems(),
     { type: 'separator' },
     ...blinkItems(),
     { type: 'separator' },
@@ -235,9 +289,11 @@ app.whenReady().then(() => {
   helper.on('status', refreshMenu);
   breaks.on('change', refreshMenu);
   filter.on('change', refreshMenu);
+  monitor.on('change', refreshMenu);
   breaks.on('break', (on: boolean) => blink.setPaused(on));
 
   filter.start();
+  monitor.start();
   helper.start();
   blink.start();
   breaks.start();
