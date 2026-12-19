@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SETTINGS, normalizeSettings } from '../src/shared/settings-schema';
+import { readFileSync } from 'node:fs';
+import { DEFAULT_SETTINGS, isSettingsPath, normalizeSettings } from '../src/shared/settings-schema';
 
 describe('normalizeSettings', () => {
   it('returns the defaults for nothing or junk', () => {
@@ -39,5 +40,40 @@ describe('normalizeSettings', () => {
     const s = normalizeSettings({});
     s.breaks.intervalMinutes = 99;
     expect(DEFAULT_SETTINGS.breaks.intervalMinutes).toBe(20);
+  });
+});
+
+describe('isSettingsPath', () => {
+  it('accepts settings that exist', () => {
+    expect(isSettingsPath('filter.warmth')).toBe(true);
+    expect(isSettingsPath('monitor.ddc')).toBe(true);
+    expect(isSettingsPath('openAtLogin')).toBe(true);
+  });
+
+  it('rejects anything else, including object internals', () => {
+    for (const path of [
+      'filter',
+      'filter.nope',
+      'nope.warmth',
+      'filter.warmth.x',
+      '__proto__',
+      'constructor',
+      'constructor.prototype',
+      'filter.constructor',
+      'filter.__proto__',
+      'toString',
+      '',
+      42,
+      null,
+    ]) {
+      expect(isSettingsPath(path), String(path)).toBe(false);
+    }
+  });
+
+  it('accepts every input in the settings window', () => {
+    const html = readFileSync(new URL('../src/renderer/settings.html', import.meta.url), 'utf8');
+    const paths = [...html.matchAll(/data-path="([^"]+)"/g)].map((m) => m[1]);
+    expect(paths.length).toBeGreaterThan(10);
+    for (const path of paths) expect(isSettingsPath(path), path).toBe(true);
   });
 });

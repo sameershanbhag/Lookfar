@@ -1,5 +1,5 @@
 import { BrowserWindow, ipcMain } from 'electron';
-import { Settings } from '../shared/settings-schema';
+import { isSettingsPath, Settings } from '../shared/settings-schema';
 import { summarizeDays } from '../shared/stats-summary';
 import { settings } from './settings';
 import { readEvents } from './stats';
@@ -13,14 +13,12 @@ export function registerSettingsIpc(): void {
   }));
   ipcMain.handle('settings:get', () => settings.get());
   ipcMain.handle('settings:set', (_event, path: unknown, value: unknown) => {
-    if (typeof path !== 'string' || !/^[a-zA-Z]+(\.[a-zA-Z]+)?$/.test(path)) return settings.get();
+    if (!isSettingsPath(path)) return settings.get();
     const [group, key] = path.split('.');
     return settings.update((draft) => {
-      const root = draft as unknown as Record<string, unknown>;
+      const root = draft as unknown as Record<string, Record<string, unknown> | unknown>;
       if (key === undefined) root[group] = value;
-      else if (typeof root[group] === 'object' && root[group] !== null) {
-        (root[group] as Record<string, unknown>)[key] = value;
-      }
+      else (root[group] as Record<string, unknown>)[key] = value;
     });
   });
 

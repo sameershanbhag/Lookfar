@@ -17,6 +17,7 @@ export class BreakController extends EventEmitter {
   private overlays: BrowserWindow[] = [];
   private interval: NodeJS.Timeout | null = null;
   private lastMinuteShown: number | null = null;
+  private safetyTimer: NodeJS.Timeout | null = null;
 
   start(): void {
     ipcMain.handle('break:action', (_event, action: BreakAction) => this.finish(action));
@@ -27,6 +28,7 @@ export class BreakController extends EventEmitter {
 
   stop(): void {
     if (this.interval) clearInterval(this.interval);
+    this.clearSafetyTimer();
     this.closeOverlays();
   }
 
@@ -95,23 +97,26 @@ export class BreakController extends EventEmitter {
       });
       this.overlays.push(win);
     }
-    // Safety net: never leave an overlay up if the page fails to report back.
-    setTimeout(
+    // Safety net: never leave an overlay up if the page fails to report back. Cleared when this
+    // break ends, so it can never close a later one.
+    this.safetyTimer = setTimeout(
       () => {
-        if (
-          this.timer.state.kind === 'onBreak' &&
-          Date.now() - startedAt >= (s.breakSeconds + 30) * 1000
-        ) {
-          log.warn('break overlay did not report back; closing');
-          this.finish('done');
-        }
+        this.safetyTimer = null;
+        log.warn('break overlay did not report back; closing');
+        this.finish('done');
       },
       (s.breakSeconds + 30) * 1000,
     );
   }
 
+  private clearSafetyTimer(): void {
+    if (this.safetyTimer) clearTimeout(this.safetyTimer);
+    this.safetyTimer = null;
+  }
+
   finish(action: BreakAction): void {
     if (this.timer.state.kind !== 'onBreak') return;
+    this.clearSafetyTimer();
     this.closeOverlays();
     if (action === 'snooze') {
       this.timer.snooze();

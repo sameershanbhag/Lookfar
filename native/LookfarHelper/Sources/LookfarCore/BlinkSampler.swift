@@ -55,6 +55,7 @@ public final class BlinkSampler: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private var faceFrames = 0
     private var droppedFrames = 0
     private var firstFrameTime: Double?
+    private var lastFrameTime: Double?
     private var startedAt: TimeInterval = 0
     private var running = false
     private let request = VNDetectFaceLandmarksRequest()
@@ -116,6 +117,7 @@ public final class BlinkSampler: NSObject, AVCaptureVideoDataOutputSampleBufferD
         faceFrames = 0
         droppedFrames = 0
         firstFrameTime = nil
+        lastFrameTime = nil
         running = true
         self.session = session
         session.startRunning()
@@ -125,9 +127,14 @@ public final class BlinkSampler: NSObject, AVCaptureVideoDataOutputSampleBufferD
             self.session?.stopRunning()
             self.session = nil
             self.running = false
-            let elapsed = ProcessInfo.processInfo.systemUptime - self.startedAt
+            // The time frames arrived over, not the wall-clock time: the camera takes a moment to
+            // start, and counting that would understate the blinks-per-minute rate.
+            var seconds = ProcessInfo.processInfo.systemUptime - self.startedAt
+            if let first = self.firstFrameTime, let last = self.lastFrameTime, last > first {
+                seconds = last - first
+            }
             let start = self.firstFrameTime ?? 0
-            completion(.success(BlinkSample(blinks: self.counter.blinks, seconds: elapsed,
+            completion(.success(BlinkSample(blinks: self.counter.blinks, seconds: seconds,
                                             frames: self.frames, faceFrames: self.faceFrames,
                                             droppedFrames: self.droppedFrames,
                                             blinkTimes: self.counter.blinkTimes.map { $0 - start },
@@ -147,6 +154,7 @@ public final class BlinkSampler: NSObject, AVCaptureVideoDataOutputSampleBufferD
         frames += 1
         let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
         if firstFrameTime == nil { firstFrameTime = time }
+        lastFrameTime = time
         let began = ProcessInfo.processInfo.systemUptime
         let handler = VNImageRequestHandler(cvPixelBuffer: pixels, orientation: .up)
         var openness: Double?

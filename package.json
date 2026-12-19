@@ -1,7 +1,7 @@
 {
   "name": "lookfar",
   "productName": "Lookfar",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "A menu bar app that reminds you to look away, nudges you to blink, and makes your screen gentler.",
   "main": "dist/main/index.js",
   "license": "MIT",

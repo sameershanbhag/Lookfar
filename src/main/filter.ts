@@ -1,3 +1,4 @@
+import { powerMonitor } from 'electron';
 import { EventEmitter } from 'node:events';
 import {
   effectiveFilter,
@@ -40,6 +41,8 @@ export class FilterController extends EventEmitter {
       this.update(MANUAL_RAMP_MS, true);
     });
     this.clock = setInterval(() => this.update(SCHEDULE_RAMP_MS), 30_000);
+    // Waking after the evening start or end time: change now, not at the next clock tick.
+    powerMonitor.on('resume', () => this.update(SCHEDULE_RAMP_MS));
   }
 
   stop(): void {
@@ -62,19 +65,23 @@ export class FilterController extends EventEmitter {
 
   private startRamp(durationMs: number): void {
     if (this.ramp) clearInterval(this.ramp);
+    this.ramp = null;
     const from = this.applied;
     const to = this.target;
     const steps = Math.max(1, Math.round(durationMs / STEP_MS));
     let i = 0;
-    this.ramp = setInterval(() => {
+    const step = (): boolean => {
       i++;
       void this.send(interpolate(from, to, i / steps));
-      if (i >= steps && this.ramp) {
-        clearInterval(this.ramp);
-        this.ramp = null;
-        this.emit('change');
-      }
-    }, STEP_MS);
+      if (i < steps) return false;
+      if (this.ramp) clearInterval(this.ramp);
+      this.ramp = null;
+      this.emit('change');
+      return true;
+    };
+    // The first step goes out now: a dragged slider restarts the ramp on every move, and waiting
+    // for the interval would hold the screen still until the drag pauses.
+    if (!step()) this.ramp = setInterval(step, STEP_MS);
   }
 
   private async send(t: FilterTarget): Promise<void> {
@@ -91,10 +98,11 @@ export class FilterController extends EventEmitter {
     if (this.grayscaleApplied === on || this.helper.status !== 'ok') return;
     this.grayscaleApplied = on;
     try {
-      const result = await this.helper.request<{ available: boolean; on: boolean }>(
+      const result = await this.helper.request<{ available: boolean; on: boolean; ok?: boolean }>(
         'setGrayscale',
         { on },
       );
+      if (result.available && result.ok === false) log.warn('grayscale did not change', { on });
       if (!result.available && this.grayscaleAvailable) {
         this.grayscaleAvailable = false;
         log.warn('grayscale is not available on this macOS version');

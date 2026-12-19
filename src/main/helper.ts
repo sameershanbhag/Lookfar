@@ -104,6 +104,9 @@ export class HelperClient extends EventEmitter {
     createInterface({ input: child.stdout }).on('line', (line) => this.onLine(line));
     createInterface({ input: child.stderr }).on('line', (line) => log.info('[helper]', line));
     child.on('error', (error) => log.error('helper process error', error));
+    // Writing just as the helper dies fails with EPIPE; without a listener that is an
+    // uncaught exception. The pending request still fails, by timeout or on exit.
+    child.stdin.on('error', (error) => log.warn('helper stdin error', error));
     child.on('exit', (code, signal) => this.onExit(code, signal));
 
     this.request('ping')
@@ -113,8 +116,12 @@ export class HelperClient extends EventEmitter {
         this.emit('ready');
       })
       .catch((error) => {
-        log.error('helper ping failed', error);
+        // An exit is handled (and restarted) in onExit. A helper that is alive but never answers
+        // is killed here so that onExit restarts it too.
+        if (this.child !== child) return;
+        log.error('helper ping failed; restarting it', error);
         this.setStatus('failed');
+        child.kill('SIGKILL');
       });
   }
 

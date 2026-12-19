@@ -22,9 +22,10 @@ if (!app.isPackaged) {
   app.setPath('userData', join(app.getPath('appData'), 'Lookfar Dev'));
 }
 
-if (!app.requestSingleInstanceLock()) {
-  app.quit();
-}
+// A second copy quits without starting anything: app.quit() is not immediate, and a second
+// helper would reset the screen colors of the copy already running when it exits.
+const primary = app.requestSingleInstanceLock();
+if (!primary) app.quit();
 
 function resourcePath(...parts: string[]): string {
   return app.isPackaged
@@ -287,6 +288,7 @@ function runDebugAction(): void {
 }
 
 app.whenReady().then(() => {
+  if (!primary) return;
   if (process.platform === 'darwin') app.setActivationPolicy('accessory');
   log.info(`Lookfar ${app.getVersion()} starting`);
   pruneEvents();
@@ -319,7 +321,7 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', (event) => {
-  if (quitting) return;
+  if (quitting || !primary) return;
   quitting = true;
   event.preventDefault();
   breaks.stop();

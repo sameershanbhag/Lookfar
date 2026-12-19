@@ -94,6 +94,20 @@ const CHOICES: Record<string, readonly string[]> = {
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+/** True for "group.key" or a top-level setting such as "openAtLogin" that exists in the defaults. */
+export function isSettingsPath(path: unknown): path is string {
+  if (typeof path !== 'string') return false;
+  const parts = path.split('.');
+  if (parts.length > 2) return false;
+  const [group, key] = parts;
+  const defaults = DEFAULT_SETTINGS as unknown as Record<string, unknown>;
+  if (!Object.hasOwn(defaults, group)) return false;
+  const value = defaults[group];
+  const isGroup = typeof value === 'object' && value !== null;
+  if (key === undefined) return !isGroup;
+  return isGroup && Object.hasOwn(value, key);
+}
+
 /**
  * Merges a stored (possibly old, partial or hand-edited) settings object onto the defaults.
  * Unknown keys are dropped, wrong types fall back to the default, numbers are clamped.

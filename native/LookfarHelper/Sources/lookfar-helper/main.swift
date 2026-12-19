@@ -41,19 +41,23 @@ let dispatcher = Dispatcher(version: version)
 let blinkSampler = BlinkSampler()
 nonisolated(unsafe) var signalSources: [DispatchSourceSignal] = []
 
+// If the app dies, its end of the pipes closes. A write then must fail quietly rather than kill
+// the helper with SIGPIPE before it restores the screen; stdin's EOF runs the shutdown.
+signal(SIGPIPE, SIG_IGN)
+
 /// Writes one line to stdout. On the main thread it writes at once, so a reply is never queued
 /// behind a shutdown that is already waiting; other threads hop to main to keep lines whole.
 @Sendable func send(_ line: String) {
     let data = Data((line + "\n").utf8)
     if Thread.isMainThread {
-        FileHandle.standardOutput.write(data)
+        try? FileHandle.standardOutput.write(contentsOf: data)
     } else {
-        DispatchQueue.main.async { FileHandle.standardOutput.write(data) }
+        DispatchQueue.main.async { try? FileHandle.standardOutput.write(contentsOf: data) }
     }
 }
 
 func log(_ message: String) {
-    FileHandle.standardError.write(Data("lookfar-helper: \(message)\n".utf8))
+    try? FileHandle.standardError.write(contentsOf: Data("lookfar-helper: \(message)\n".utf8))
 }
 
 let screenFilter = ScreenFilter()

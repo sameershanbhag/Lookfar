@@ -9,6 +9,8 @@ import { createPageWindow } from './windows';
 
 const TICK_MS = 60 * 1000;
 
+type CameraState = 'unknown' | 'granted' | 'denied';
+
 /**
  * Every `blink.everyMinutes` minutes of active use, asks the helper for a camera blink sample
  * and shows a short nudge if the rate is below `blink.minPerMinute`.
@@ -19,7 +21,7 @@ export class BlinkScheduler {
   private sampling = false;
   private paused = false;
   private nudge: BrowserWindow | null = null;
-  cameraState: 'unknown' | 'granted' | 'denied' = 'unknown';
+  private lastCameraState: CameraState | null = null;
 
   constructor(
     private readonly helper: HelperClient,
@@ -28,7 +30,7 @@ export class BlinkScheduler {
 
   start(): void {
     this.timer = setInterval(() => this.tick(), TICK_MS);
-    this.cameraState = this.readCameraState();
+    this.lastCameraState = this.cameraState;
   }
 
   stop(): void {
@@ -46,7 +48,8 @@ export class BlinkScheduler {
     return this.sampling;
   }
 
-  private readCameraState(): 'unknown' | 'granted' | 'denied' {
+  /** Read live, so the menu is right after camera access is changed in System Settings. */
+  get cameraState(): CameraState {
     const status = systemPreferences.getMediaAccessStatus('camera');
     if (status === 'granted') return 'granted';
     if (status === 'denied' || status === 'restricted') return 'denied';
@@ -54,20 +57,23 @@ export class BlinkScheduler {
   }
 
   private async ensureCamera(): Promise<boolean> {
-    if (this.readCameraState() === 'granted') {
-      this.cameraState = 'granted';
-      return true;
-    }
+    if (this.cameraState === 'granted') return true;
     const granted = await systemPreferences.askForMediaAccess('camera');
-    this.cameraState = granted ? 'granted' : 'denied';
     this.changed();
     return granted;
   }
 
   private tick(): void {
+    const camera = this.cameraState;
+    if (camera !== this.lastCameraState) {
+      this.lastCameraState = camera;
+      this.changed();
+    }
     const s = settings.get().blink;
     if (!s.enabled || this.paused || this.sampling) return;
-    if (powerMonitor.getSystemIdleState(60) !== 'active') return;
+    // The break timer's rule for screen time: a pause in typing shorter than the break reset
+    // (reading, watching) still counts. Those are the minutes people blink least.
+    if (powerMonitor.getSystemIdleTime() >= settings.get().breaks.idleResetMinutes * 60) return;
     this.activeMinutes++;
     if (this.activeMinutes < s.everyMinutes) return;
     this.activeMinutes = 0;
@@ -156,10 +162,15 @@ export class BlinkScheduler {
     win.setAlwaysOnTop(true, 'floating');
     win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
     win.setIgnoreMouseEvents(true);
-    win.once('ready-to-show', () => win.showInactive());
-    setTimeout(() => {
+    const close = () => {
       if (!win.isDestroyed()) win.destroy();
-    }, 4000);
+    };
+    // The page's fade lasts 4 s from when it appears, so the clock starts when it is shown.
+    win.once('ready-to-show', () => {
+      win.showInactive();
+      setTimeout(close, 4200);
+    });
+    setTimeout(close, 10_000); // in case the page never loads
     this.nudge = win;
   }
 }

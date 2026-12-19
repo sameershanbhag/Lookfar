@@ -34,7 +34,7 @@ mac:
   entitlementsInherit: build/entitlements.mac.inherit.plist
   extendInfo:
     LSUIElement: true
-    NSCameraUsageDescription: Lookfar turns on the camera for 30 seconds at a time to count your blinks. Frames stay in memory and are never saved.
+    NSCameraUsageDescription: Lookfar turns on the camera for short checks (30 seconds by default) to count your blinks. Frames stay in memory and are never saved.
 
 dmg:
   title: Lookfar ${version}

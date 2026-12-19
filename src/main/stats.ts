@@ -1,5 +1,12 @@
 import { app } from 'electron';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { log } from './log';
 
@@ -58,7 +65,10 @@ export function pruneEvents(now = new Date()): void {
   const cutoff = now.getTime() - RETENTION_DAYS * 24 * 60 * 60 * 1000;
   const kept = readEvents().filter((e) => Date.parse(e.ts) >= cutoff);
   try {
-    writeFileSync(file(), kept.map((e) => JSON.stringify(e) + '\n').join(''));
+    // Through a temporary file, so a crash or a full disk cannot cut the history short.
+    const tmp = file() + '.tmp';
+    writeFileSync(tmp, kept.map((e) => JSON.stringify(e) + '\n').join(''));
+    renameSync(tmp, file());
   } catch (error) {
     log.error('could not prune events', error);
   }

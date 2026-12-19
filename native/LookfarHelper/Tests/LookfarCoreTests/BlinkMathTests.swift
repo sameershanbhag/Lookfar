@@ -127,6 +127,7 @@ private func everyFew(_ n: Int, gap: Double = 2.3, _ make: (Double) -> Blink = {
     let back = try! #require(BlinkTrace(json: JSONDecoder().decode(JSONValue.self, from: data)))
     #expect(back.times.count == trace.times.count)
     #expect(back.openness[3] == nil)
+    #expect(back.processingMs == trace.processingMs)
     #expect(back.count().blinks == 6)
 }
 

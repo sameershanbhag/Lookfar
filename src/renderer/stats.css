@@ -142,8 +142,6 @@ figcaption {
   cursor: default;
 }
 
-.chart .hit:hover + .column,
-.chart .hit:focus-visible + .column,
 .chart .column.active {
   opacity: 0.75;
 }

@@ -34,6 +34,13 @@ export function setupUpdater(changed: () => void): void {
   autoUpdater.on('update-available', (info) => {
     log.info('update available', info.version);
     setState('downloading');
+    if (manualCheck) {
+      manualCheck = false;
+      void dialog.showMessageBox({
+        message: `Downloading Lookfar ${info.version}.`,
+        detail: 'It installs when you quit Lookfar, or choose Restart to Update from the menu.',
+      });
+    }
   });
   autoUpdater.on('update-not-available', () => {
     setState('idle');
@@ -49,14 +56,7 @@ export function setupUpdater(changed: () => void): void {
   autoUpdater.on('error', (error) => {
     log.error('updater error', error);
     setState('error');
-    if (manualCheck) {
-      manualCheck = false;
-      void dialog.showMessageBox({
-        type: 'warning',
-        message: 'Could not check for updates.',
-        detail: String(error),
-      });
-    }
+    reportManualFailure(error);
   });
 
   void autoUpdater.checkForUpdates().catch((error) => log.error('update check failed', error));
@@ -67,13 +67,27 @@ export function setupUpdater(changed: () => void): void {
   );
 }
 
+/** Shows the failure of a check started from the menu, once, whichever way it is reported. */
+function reportManualFailure(error: unknown): void {
+  if (!manualCheck) return;
+  manualCheck = false;
+  void dialog.showMessageBox({
+    type: 'warning',
+    message: 'Could not check for updates.',
+    detail: String(error),
+  });
+}
+
 export function checkForUpdatesFromMenu(): void {
   if (!app.isPackaged) {
     void dialog.showMessageBox({ message: 'Updates are only checked in the packaged app.' });
     return;
   }
   manualCheck = true;
-  void autoUpdater.checkForUpdates().catch((error) => log.error('update check failed', error));
+  void autoUpdater.checkForUpdates().catch((error) => {
+    log.error('update check failed', error);
+    reportManualFailure(error);
+  });
 }
 
 export function restartToUpdate(): void {

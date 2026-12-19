@@ -4,7 +4,7 @@ A Mac menu bar app for people who look at a screen all day. It reminds you to lo
 
 Lookfar is meant to make long days easier on your eyes. It does not treat or prevent any eye condition. If your eyes hurt, see an eye doctor.
 
-> Status: early development, not yet released.
+> Status: early releases (0.0.x). An installed copy updates itself when a new version is published.
 
 ## What it does
 

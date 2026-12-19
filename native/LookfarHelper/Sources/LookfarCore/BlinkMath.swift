@@ -103,7 +103,7 @@ public struct BlinkTrace: Sendable {
         ])
     }
 
-    /// Reads the "t" and "o" arrays back from a saved trace.
+    /// Reads a saved trace back. "ms" is optional.
     public init?(json: JSONValue) {
         guard case .object(let o) = json,
               case .array(let t)? = o["t"], case .array(let v)? = o["o"], t.count == v.count
@@ -111,6 +111,7 @@ public struct BlinkTrace: Sendable {
         times = t.compactMap(\.doubleValue)
         openness = v.map(\.doubleValue)
         guard times.count == openness.count else { return nil }
+        if case .array(let ms)? = o["ms"] { processingMs = ms.compactMap(\.doubleValue) }
     }
 
     /// Runs a counter over the trace.
