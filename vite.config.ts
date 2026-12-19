@@ -15,6 +15,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         nudge: resolve(root, 'nudge.html'),
+        overlay: resolve(root, 'overlay.html'),
+        settings: resolve(root, 'settings.html'),
       },
     },
   },

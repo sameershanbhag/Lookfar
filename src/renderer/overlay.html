@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Look away</title>
+    <link rel="stylesheet" href="./overlay.css" />
+  </head>
+  <body>
+    <main>
+      <div class="ring" aria-hidden="true">
+        <svg viewBox="0 0 120 120">
+          <circle class="track" cx="60" cy="60" r="54" />
+          <circle class="progress" cx="60" cy="60" r="54" />
+        </svg>
+        <div class="count" id="count">20</div>
+      </div>
+      <h1 id="title">Look at something 20 feet away</h1>
+      <p id="sub">About 6 metres. Let your eyes relax and blink slowly.</p>
+      <div class="actions" id="actions">
+        <button id="snooze" type="button">Snooze</button>
+        <button id="skip" type="button">Skip <kbd>esc</kbd></button>
+      </div>
+    </main>
+    <script type="module" src="./overlay.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Lookfar Settings</title>
+    <link rel="stylesheet" href="./settings.css" />
+  </head>
+  <body>
+    <form id="form" autocomplete="off">
+      <section>
+        <h2>Breaks</h2>
+        <label class="row">
+          <span>Remind me to look away</span>
+          <input type="checkbox" data-path="breaks.enabled" />
+        </label>
+        <label class="row">
+          <span>Every</span>
+          <span class="field"
+            ><input type="number" min="1" max="120" data-path="breaks.intervalMinutes" /> min</span
+          >
+        </label>
+        <label class="row">
+          <span>Break length</span>
+          <span class="field"
+            ><input type="number" min="5" max="300" data-path="breaks.breakSeconds" /> s</span
+          >
+        </label>
+        <label class="row">
+          <span>Snooze for</span>
+          <span class="field"
+            ><input type="number" min="1" max="60" data-path="breaks.snoozeMinutes" /> min</span
+          >
+        </label>
+        <label class="row">
+          <span>Start over after idle for</span>
+          <span class="field"
+            ><input type="number" min="1" max="60" data-path="breaks.idleResetMinutes" /> min</span
+          >
+        </label>
+      </section>
+
+      <section>
+        <h2>Blink check</h2>
+        <label class="row">
+          <span>Count my blinks with the camera</span>
+          <input type="checkbox" data-path="blink.enabled" />
+        </label>
+        <label class="row">
+          <span>Every</span>
+          <span class="field"
+            ><input type="number" min="1" max="120" data-path="blink.everyMinutes" /> min</span
+          >
+        </label>
+        <label class="row">
+          <span>For</span>
+          <span class="field"
+            ><input type="number" min="5" max="120" data-path="blink.sampleSeconds" /> s</span
+          >
+        </label>
+        <label class="row">
+          <span>Nudge me below</span>
+          <span class="field"
+            ><input type="number" min="0" max="60" data-path="blink.minPerMinute" /> per min</span
+          >
+        </label>
+        <p class="note">
+          The camera turns on only for the sample. Frames are processed on this Mac and never saved.
+        </p>
+      </section>
+    </form>
+    <script type="module" src="./settings.ts"></script>
+  </body>
+</html>
