@@ -96,7 +96,7 @@ input[type='time'] {
 }
 
 input[type='time'] {
-  width: 84px;
+  width: 104px;
 }
 
 input[type='range'] {
@@ -114,4 +114,10 @@ input[type='checkbox'] {
   color: var(--muted);
   margin: 8px 4px 0;
   font-size: 12px;
+}
+
+output {
+  width: 36px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }

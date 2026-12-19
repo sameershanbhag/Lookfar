@@ -16,6 +16,10 @@ function render(settings: SettingsObject): void {
     const value = read(settings, input.dataset.path!);
     if (input.type === 'checkbox') input.checked = Boolean(value);
     else if (document.activeElement !== input) input.value = String(value ?? '');
+    const output = document.querySelector<HTMLOutputElement>(
+      `output[data-for="${input.dataset.path}"]`,
+    );
+    if (output) output.textContent = `${Math.round(Number(value) * 100)}%`;
   }
 }
 
@@ -33,7 +37,8 @@ async function save(input: HTMLInputElement): Promise<void> {
 }
 
 for (const input of inputs) {
-  input.addEventListener('change', () => void save(input));
+  // Sliders apply live while dragging; other inputs on commit.
+  input.addEventListener(input.type === 'range' ? 'input' : 'change', () => void save(input));
 }
 
 window.lookfar.on('settings:changed', (settings) => render(settings as SettingsObject));

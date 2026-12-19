@@ -12,6 +12,66 @@
   <body>
     <form id="form" autocomplete="off">
       <section>
+        <h2>Screen</h2>
+        <label class="row">
+          <span>Warmth</span>
+          <span class="field"
+            ><input type="range" min="0" max="1" step="0.01" data-path="filter.warmth" /><output
+              data-for="filter.warmth"
+            ></output
+          ></span>
+        </label>
+        <label class="row">
+          <span>Dim</span>
+          <span class="field"
+            ><input type="range" min="0" max="1" step="0.01" data-path="filter.dim" /><output
+              data-for="filter.dim"
+            ></output
+          ></span>
+        </label>
+        <label class="row">
+          <span>Low contrast</span>
+          <input type="checkbox" data-path="filter.lowContrast" />
+        </label>
+        <label class="row">
+          <span>Grayscale</span>
+          <input type="checkbox" data-path="filter.grayscale" />
+        </label>
+      </section>
+
+      <section>
+        <h2>Evening</h2>
+        <label class="row">
+          <span>Warm the screen in the evening</span>
+          <input type="checkbox" data-path="filter.scheduleEnabled" />
+        </label>
+        <label class="row">
+          <span>From</span>
+          <input type="time" data-path="filter.scheduleOn" />
+        </label>
+        <label class="row">
+          <span>Until</span>
+          <input type="time" data-path="filter.scheduleOff" />
+        </label>
+        <label class="row">
+          <span>Evening warmth</span>
+          <span class="field"
+            ><input
+              type="range"
+              min="0"
+              max="1"
+              step="0.01"
+              data-path="filter.scheduledWarmth" /><output
+              data-for="filter.scheduledWarmth"
+            ></output
+          ></span>
+        </label>
+        <p class="note">
+          Warmer light in the evening may help your sleep. It changes the color only.
+        </p>
+      </section>
+
+      <section>
         <h2>Breaks</h2>
         <label class="row">
           <span>Remind me to look away</span>

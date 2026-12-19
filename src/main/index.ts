@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { BlinkScheduler } from './blink';
 import { BreakController } from './breaks';
 import { debugAction } from './debug';
+import { FilterController } from './filter';
 import { HelperClient } from './helper';
 import { registerSettingsIpc } from './ipc';
 import { log } from './log';
@@ -32,6 +33,7 @@ function resourcePath(...parts: string[]): string {
 const helper = new HelperClient(resourcePath('bin', 'lookfar-helper'), app.getVersion());
 const blink = new BlinkScheduler(helper, () => refreshMenu());
 const breaks = new BreakController();
+const filter = new FilterController(helper);
 
 let tray: Tray | null = null;
 let quitting = false;
@@ -65,6 +67,81 @@ function breakItems(): MenuItemConstructorOptions[] {
       type: 'checkbox',
       checked: s.enabled,
       click: (item) => settings.update((d) => void (d.breaks.enabled = item.checked)),
+    },
+  ];
+}
+
+const WARMTH_PRESETS: [string, number][] = [
+  ['Off', 0],
+  ['Light', 0.3],
+  ['Medium', 0.6],
+  ['Strong', 0.85],
+];
+const DIM_PRESETS: [string, number][] = [
+  ['Off', 0],
+  ['20%', 0.2],
+  ['40%', 0.4],
+  ['60%', 0.6],
+];
+
+function presetMenu(
+  presets: [string, number][],
+  current: number,
+  set: (value: number) => void,
+): MenuItemConstructorOptions[] {
+  return presets.map(([label, value]) => ({
+    label,
+    type: 'radio',
+    checked: Math.abs(current - value) < 0.005,
+    click: () => set(value),
+  }));
+}
+
+function screenItems(): MenuItemConstructorOptions[] {
+  const f = settings.get().filter;
+  const evening = filter.current.warmth > f.warmth;
+  return [
+    {
+      label: evening ? 'Warm Screen (evening warmth on)' : 'Warm Screen',
+      submenu: presetMenu(WARMTH_PRESETS, f.warmth, (v) =>
+        settings.update((d) => void (d.filter.warmth = v)),
+      ),
+    },
+    {
+      label: 'Dim Screen',
+      submenu: presetMenu(DIM_PRESETS, f.dim, (v) =>
+        settings.update((d) => void (d.filter.dim = v)),
+      ),
+    },
+    {
+      label: 'Low Contrast',
+      type: 'checkbox',
+      checked: f.lowContrast,
+      click: (item) => settings.update((d) => void (d.filter.lowContrast = item.checked)),
+    },
+    {
+      label: filter.grayscaleAvailable ? 'Grayscale' : 'Grayscale (not available)',
+      type: 'checkbox',
+      enabled: filter.grayscaleAvailable,
+      checked: f.grayscale && filter.grayscaleAvailable,
+      click: (item) => settings.update((d) => void (d.filter.grayscale = item.checked)),
+    },
+    {
+      label: `Evening Warmth (${f.scheduleOn}–${f.scheduleOff})`,
+      type: 'checkbox',
+      checked: f.scheduleEnabled,
+      click: (item) => settings.update((d) => void (d.filter.scheduleEnabled = item.checked)),
+    },
+    {
+      label: 'Reset Screen',
+      enabled: f.warmth > 0 || f.dim > 0 || f.lowContrast || f.grayscale,
+      click: () =>
+        settings.update((d) => {
+          d.filter.warmth = 0;
+          d.filter.dim = 0;
+          d.filter.lowContrast = false;
+          d.filter.grayscale = false;
+        }),
     },
   ];
 }
@@ -109,12 +186,14 @@ function updateItems(): MenuItemConstructorOptions[] {
 }
 
 function openSettings(): void {
-  openSingletonWindow('settings', 'Lookfar Settings', 460, 560);
+  openSingletonWindow('settings', 'Lookfar Settings', 460, 760);
 }
 
 function buildMenu(): Menu {
   return Menu.buildFromTemplate([
     ...breakItems(),
+    { type: 'separator' },
+    ...screenItems(),
     { type: 'separator' },
     ...blinkItems(),
     { type: 'separator' },
@@ -155,8 +234,10 @@ app.whenReady().then(() => {
   settings.on('change', refreshMenu);
   helper.on('status', refreshMenu);
   breaks.on('change', refreshMenu);
+  filter.on('change', refreshMenu);
   breaks.on('break', (on: boolean) => blink.setPaused(on));
 
+  filter.start();
   helper.start();
   blink.start();
   breaks.start();
@@ -170,6 +251,7 @@ app.on('before-quit', (event) => {
   event.preventDefault();
   breaks.stop();
   blink.stop();
+  filter.stop();
   helper.stop().finally(() => app.quit());
 });
 
