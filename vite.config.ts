@@ -17,6 +17,7 @@ export default defineConfig({
         nudge: resolve(root, 'nudge.html'),
         overlay: resolve(root, 'overlay.html'),
         settings: resolve(root, 'settings.html'),
+        stats: resolve(root, 'stats.html'),
       },
     },
   },

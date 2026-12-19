@@ -1,4 +1,5 @@
 import { app, Menu, MenuItemConstructorOptions, nativeImage, Tray } from 'electron';
+import { applyLoginItem, opensAtLogin } from './login';
 import { join } from 'node:path';
 import { BlinkScheduler } from './blink';
 import { BreakController } from './breaks';
@@ -238,6 +239,10 @@ function updateItems(): MenuItemConstructorOptions[] {
   ];
 }
 
+function openStats(): void {
+  openSingletonWindow('stats', 'Lookfar Stats', 560, 720);
+}
+
 function openSettings(): void {
   openSingletonWindow('settings', 'Lookfar Settings', 460, 760);
 }
@@ -251,7 +256,14 @@ function buildMenu(): Menu {
     { type: 'separator' },
     ...blinkItems(),
     { type: 'separator' },
+    { label: 'Stats…', click: openStats },
     { label: 'Settings…', accelerator: 'Command+,', click: openSettings },
+    {
+      label: 'Open at Login',
+      type: 'checkbox',
+      checked: opensAtLogin(),
+      click: (item) => settings.update((d) => void (d.openAtLogin = item.checked)),
+    },
     ...updateItems(),
     { type: 'separator' },
     { label: `Lookfar ${app.getVersion()} · ${helperLabel()}`, enabled: false },
@@ -270,6 +282,7 @@ function runDebugAction(): void {
     if (debugAction === 'break') breaks.showBreak('menu');
     if (debugAction === 'nudge') blink.showNudge();
     if (debugAction === 'settings') openSettings();
+    if (debugAction === 'stats') openStats();
   }, 1500);
 }
 
@@ -285,7 +298,11 @@ app.whenReady().then(() => {
   tray.setToolTip('Lookfar');
   refreshMenu();
 
-  settings.on('change', refreshMenu);
+  settings.on('change', () => {
+    applyLoginItem();
+    refreshMenu();
+  });
+  applyLoginItem();
   helper.on('status', refreshMenu);
   breaks.on('change', refreshMenu);
   filter.on('change', refreshMenu);

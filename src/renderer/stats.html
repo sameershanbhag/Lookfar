@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    />
+    <title>Lookfar Stats</title>
+    <link rel="stylesheet" href="./stats.css" />
+  </head>
+  <body class="viz-root">
+    <main>
+      <section class="tiles" aria-label="Today">
+        <div class="tile">
+          <div class="tile-label">Breaks taken today</div>
+          <div class="tile-value" id="taken">0</div>
+          <div class="tile-note" id="taken-note"></div>
+        </div>
+        <div class="tile">
+          <div class="tile-label">Breaks skipped today</div>
+          <div class="tile-value" id="skipped">0</div>
+          <div class="tile-note" id="skipped-note"></div>
+        </div>
+        <div class="tile">
+          <div class="tile-label">Blinks per minute today</div>
+          <div class="tile-value" id="blinks">–</div>
+          <div class="tile-note" id="blinks-note"></div>
+        </div>
+      </section>
+
+      <figure class="card">
+        <figcaption>
+          <span class="title">Breaks taken</span>
+          <span class="subtitle">Last 7 days</span>
+        </figcaption>
+        <div class="chart" id="breaks-chart"></div>
+      </figure>
+
+      <figure class="card">
+        <figcaption>
+          <span class="title">Average blinks per minute</span>
+          <span class="subtitle">Last 7 days, from camera samples</span>
+        </figcaption>
+        <div class="chart" id="blink-chart"></div>
+      </figure>
+
+      <div class="table-toggle">
+        <button type="button" id="toggle-table" aria-expanded="false" aria-controls="table-wrap">
+          Show as table
+        </button>
+      </div>
+      <div id="table-wrap" class="card" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">Shown</th>
+              <th scope="col">Taken</th>
+              <th scope="col">Skipped</th>
+              <th scope="col">Snoozed</th>
+              <th scope="col">Blinks/min</th>
+              <th scope="col">Nudges</th>
+            </tr>
+          </thead>
+          <tbody id="table-body"></tbody>
+        </table>
+      </div>
+      <p class="footnote">Kept on this Mac only, for 90 days.</p>
+    </main>
+    <div class="tooltip" id="tooltip" role="status" hidden></div>
+    <script type="module" src="./stats.ts"></script>
+  </body>
+</html>

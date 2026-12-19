@@ -1,0 +1,269 @@
+/* Chart colors are the dataviz reference palette's slot 1 and chrome, light and dark. */
+.viz-root {
+  color-scheme: light;
+  --page: #f5f5f7;
+  --surface-1: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.1);
+  --series-1: #257de0;
+}
+
+@media (prefers-color-scheme: dark) {
+  .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface-1: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.1);
+    --series-1: #338ced;
+  }
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text-primary);
+  font:
+    13px/1.4 system-ui,
+    -apple-system,
+    'Helvetica Neue',
+    sans-serif;
+}
+
+main {
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.tile,
+.card {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.tile {
+  padding: 12px 14px;
+}
+
+.tile-label {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.tile-value {
+  font-size: 28px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.tile-note {
+  color: var(--text-secondary);
+  font-size: 12px;
+  min-height: 1.4em;
+}
+
+.card {
+  margin: 0;
+  padding: 12px 14px 8px;
+}
+
+figcaption {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 6px;
+}
+
+.title {
+  font-weight: 600;
+}
+
+.subtitle {
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.chart {
+  position: relative;
+}
+
+.chart svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.chart text {
+  fill: var(--text-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart .value-label {
+  fill: var(--text-primary);
+  font-weight: 600;
+}
+
+.chart .grid {
+  stroke: var(--grid);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart .baseline {
+  stroke: var(--axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart .column {
+  fill: var(--series-1);
+  transition: opacity 0.1s;
+}
+
+.chart .hit {
+  fill: transparent;
+  outline: none;
+  cursor: default;
+}
+
+.chart .hit:hover + .column,
+.chart .hit:focus-visible + .column,
+.chart .column.active {
+  opacity: 0.75;
+}
+
+.chart .hit:focus-visible {
+  stroke: var(--text-secondary);
+  stroke-width: 1;
+}
+
+.chart .line {
+  fill: none;
+  stroke: var(--series-1);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart .marker {
+  fill: var(--series-1);
+  stroke: var(--surface-1);
+  stroke-width: 2;
+}
+
+.chart .reference {
+  stroke: var(--text-secondary);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+.chart .crosshair {
+  stroke: var(--axis);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.chart .empty {
+  fill: var(--text-secondary);
+  font-size: 12px;
+}
+
+.tooltip {
+  position: fixed;
+  pointer-events: none;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+  padding: 7px 10px;
+  font-size: 12px;
+  z-index: 10;
+  white-space: nowrap;
+}
+
+.tooltip .row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tooltip .key {
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--series-1);
+}
+
+.tooltip strong {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.tooltip .muted {
+  color: var(--text-secondary);
+}
+
+.table-toggle {
+  display: flex;
+  justify-content: flex-end;
+}
+
+button {
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+th,
+td {
+  padding: 5px 6px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  border-bottom: 1px solid var(--grid);
+}
+
+th:first-child,
+td:first-child {
+  text-align: left;
+}
+
+th {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+tr:last-child td {
+  border-bottom: none;
+}
+
+.footnote {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
