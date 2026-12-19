@@ -1,0 +1,37 @@
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_SETTINGS, normalizeSettings } from '../src/shared/settings-schema';
+
+describe('normalizeSettings', () => {
+  it('returns the defaults for nothing or junk', () => {
+    expect(normalizeSettings(undefined)).toEqual(DEFAULT_SETTINGS);
+    expect(normalizeSettings('nope')).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('keeps valid values and fills in missing ones', () => {
+    const s = normalizeSettings({ breaks: { intervalMinutes: 30 }, openAtLogin: true });
+    expect(s.breaks.intervalMinutes).toBe(30);
+    expect(s.breaks.breakSeconds).toBe(20);
+    expect(s.blink).toEqual(DEFAULT_SETTINGS.blink);
+    expect(s.openAtLogin).toBe(true);
+  });
+
+  it('clamps numbers and rejects wrong types and bad times', () => {
+    const s = normalizeSettings({
+      breaks: { intervalMinutes: 0, breakSeconds: '20' },
+      filter: { warmth: 4, scheduleOn: '25:00', scheduleOff: '06:30' },
+      blink: { everyMinutes: Number.NaN },
+    });
+    expect(s.breaks.intervalMinutes).toBe(1);
+    expect(s.breaks.breakSeconds).toBe(20);
+    expect(s.filter.warmth).toBe(1);
+    expect(s.filter.scheduleOn).toBe('19:00');
+    expect(s.filter.scheduleOff).toBe('06:30');
+    expect(s.blink.everyMinutes).toBe(10);
+  });
+
+  it('does not share objects with the defaults', () => {
+    const s = normalizeSettings({});
+    s.breaks.intervalMinutes = 99;
+    expect(DEFAULT_SETTINGS.breaks.intervalMinutes).toBe(20);
+  });
+});

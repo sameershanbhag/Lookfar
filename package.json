@@ -10,13 +10,14 @@
   "scripts": {
     "build:helper": "sh scripts/build-helper.sh",
     "build:main": "tsc -p tsconfig.main.json",
-    "build": "npm run build:helper && npm run build:main",
+    "build": "npm run build:helper && npm run build:main && npm run build:renderer",
     "dev": "npm run build && electron .",
     "test": "vitest run && swift test --package-path native/LookfarHelper",
-    "typecheck": "tsc --noEmit -p tsconfig.main.json",
+    "typecheck": "tsc --noEmit -p tsconfig.main.json && tsc --noEmit -p tsconfig.renderer.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "dist": "npm run build && electron-builder --mac --arm64 --publish never"
+    "dist": "npm run build && electron-builder --mac --arm64 --publish never",
+    "build:renderer": "vite build"
   },
   "dependencies": {
     "electron-updater": "6.8.11"
@@ -32,6 +33,7 @@
     "electron-builder": "26.18.0",
     "prettier": "3.10.3",
     "typescript": "7.1.2",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   }
 }

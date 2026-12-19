@@ -1,0 +1,163 @@
+import { BrowserWindow, dialog, powerMonitor, screen, systemPreferences } from 'electron';
+import { BlinkSampleResult, evaluateSample } from '../shared/blink-logic';
+import { HelperClient } from './helper';
+import { log } from './log';
+import { settings } from './settings';
+import { appendEvent } from './stats';
+import { createPageWindow } from './windows';
+
+const TICK_MS = 60 * 1000;
+
+/**
+ * Every `blink.everyMinutes` minutes of active use, asks the helper for a camera blink sample
+ * and shows a short nudge if the rate is below `blink.minPerMinute`.
+ */
+export class BlinkScheduler {
+  private activeMinutes = 0;
+  private timer: NodeJS.Timeout | null = null;
+  private sampling = false;
+  private paused = false;
+  private nudge: BrowserWindow | null = null;
+  cameraState: 'unknown' | 'granted' | 'denied' = 'unknown';
+
+  constructor(
+    private readonly helper: HelperClient,
+    private readonly changed: () => void,
+  ) {}
+
+  start(): void {
+    this.timer = setInterval(() => this.tick(), TICK_MS);
+    this.cameraState = this.readCameraState();
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.nudge?.destroy();
+  }
+
+  /** Paused while a break overlay is up: the person is looking away anyway. */
+  setPaused(paused: boolean): void {
+    this.paused = paused;
+  }
+
+  get busy(): boolean {
+    return this.sampling;
+  }
+
+  private readCameraState(): 'unknown' | 'granted' | 'denied' {
+    const status = systemPreferences.getMediaAccessStatus('camera');
+    if (status === 'granted') return 'granted';
+    if (status === 'denied' || status === 'restricted') return 'denied';
+    return 'unknown';
+  }
+
+  private async ensureCamera(): Promise<boolean> {
+    if (this.readCameraState() === 'granted') {
+      this.cameraState = 'granted';
+      return true;
+    }
+    const granted = await systemPreferences.askForMediaAccess('camera');
+    this.cameraState = granted ? 'granted' : 'denied';
+    this.changed();
+    return granted;
+  }
+
+  private tick(): void {
+    const s = settings.get().blink;
+    if (!s.enabled || this.paused || this.sampling) return;
+    if (powerMonitor.getSystemIdleState(60) !== 'active') return;
+    this.activeMinutes++;
+    if (this.activeMinutes < s.everyMinutes) return;
+    this.activeMinutes = 0;
+    void this.sample(s.sampleSeconds, false);
+  }
+
+  /** Runs one sample. `manual` shows the result in a dialog (used for the accuracy check). */
+  async sample(seconds: number, manual: boolean): Promise<void> {
+    if (this.sampling) return;
+    if (!(await this.ensureCamera())) {
+      log.warn('camera access denied; blink check skipped');
+      if (manual) {
+        void dialog.showMessageBox({
+          type: 'warning',
+          message: 'Lookfar does not have camera access.',
+          detail: 'Allow it in System Settings → Privacy & Security → Camera, then try again.',
+        });
+      }
+      return;
+    }
+    this.sampling = true;
+    this.changed();
+    try {
+      const result = await this.helper.request<BlinkSampleResult>(
+        'sampleBlinks',
+        { seconds },
+        (seconds + 15) * 1000,
+      );
+      const decision = evaluateSample(result, settings.get().blink.minPerMinute);
+      log.info('blink sample', result, decision);
+      if (decision.kind === 'away') {
+        appendEvent('blink_sample_away', { ...result, faceRatio: decision.faceRatio });
+      } else {
+        appendEvent('blink_sample', { ...result, perMinute: decision.perMinute, manual });
+        if (decision.kind === 'nudge' && !manual) {
+          appendEvent('blink_nudge', { perMinute: decision.perMinute });
+          this.showNudge();
+        }
+      }
+      if (manual) {
+        const detail =
+          decision.kind === 'away'
+            ? `A face was visible in only ${Math.round(decision.faceRatio * 100)}% of frames, so this sample would be skipped.`
+            : `${Math.round(decision.perMinute)} blinks per minute while your face was visible (${Math.round(decision.faceRatio * 100)}% of frames).`;
+        void dialog.showMessageBox({
+          message: `Lookfar counted ${result.blinks} blinks in ${Math.round(result.seconds)} seconds.`,
+          detail,
+        });
+      }
+    } catch (error) {
+      log.error('blink sample failed', error);
+      appendEvent('blink_sample_failed', { error: String(error) });
+      if (manual) {
+        void dialog.showMessageBox({
+          type: 'warning',
+          message: 'Blink check failed.',
+          detail: String(error),
+        });
+      }
+    } finally {
+      this.sampling = false;
+      this.changed();
+    }
+  }
+
+  showNudge(): void {
+    this.nudge?.destroy();
+    const { workArea } = screen.getPrimaryDisplay();
+    const width = 280;
+    const height = 72;
+    const win = createPageWindow('nudge', {
+      x: workArea.x + workArea.width - width - 16,
+      y: workArea.y + 12,
+      width,
+      height,
+      frame: false,
+      transparent: true,
+      resizable: false,
+      movable: false,
+      focusable: false,
+      skipTaskbar: true,
+      hasShadow: false,
+      alwaysOnTop: true,
+    });
+    win.setAlwaysOnTop(true, 'floating');
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    win.setIgnoreMouseEvents(true);
+    win.once('ready-to-show', () => win.showInactive());
+    setTimeout(() => {
+      if (!win.isDestroyed()) win.destroy();
+    }, 4000);
+    this.nudge = win;
+  }
+}
