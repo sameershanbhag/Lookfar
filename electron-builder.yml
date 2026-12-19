@@ -1,0 +1,46 @@
+# electron-builder 26 configuration (key names checked against app-builder-lib 26.18.0's schema).
+appId: io.github.sameershanbhag.Lookfar
+productName: Lookfar
+copyright: Copyright © 2026 Sameer Shanbhag
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - dist/**/*
+  - package.json
+
+extraResources:
+  - from: build/bin/lookfar-helper
+    to: bin/lookfar-helper
+  - from: build/trayTemplate.png
+    to: trayTemplate.png
+  - from: build/trayTemplate@2x.png
+    to: trayTemplate@2x.png
+
+mac:
+  target:
+    # zip is required next to dmg: electron-updater (Squirrel.Mac) installs from it.
+    - target: dmg
+      arch: arm64
+    - target: zip
+      arch: arm64
+  category: public.app-category.productivity
+  icon: build/icon.icns
+  minimumSystemVersion: '15.0'
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.inherit.plist
+  extendInfo:
+    LSUIElement: true
+    NSCameraUsageDescription: Lookfar turns on the camera for 30 seconds at a time to count your blinks. Frames stay in memory and are never saved.
+
+dmg:
+  title: Lookfar ${version}
+
+publish:
+  provider: github
+  owner: sameershanbhag
+  repo: Lookfar
+  releaseType: draft

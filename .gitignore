@@ -1,0 +1,12 @@
+node_modules/
+dist/
+release/
+build/bin/
+native/LookfarHelper/.build/
+native/LookfarHelper/.swiftpm/
+*.p12
+*.p8
+*.cer
+.env*
+.DS_Store
+.agent-notes/

@@ -1,0 +1,37 @@
+{
+  "name": "lookfar",
+  "productName": "Lookfar",
+  "version": "0.0.1",
+  "description": "A menu bar app that reminds you to look away, nudges you to blink, and makes your screen gentler.",
+  "main": "dist/main/index.js",
+  "license": "MIT",
+  "private": true,
+  "repository": "github:sameershanbhag/Lookfar",
+  "scripts": {
+    "build:helper": "sh scripts/build-helper.sh",
+    "build:main": "tsc -p tsconfig.main.json",
+    "build": "npm run build:helper && npm run build:main",
+    "dev": "npm run build && electron .",
+    "test": "vitest run && swift test --package-path native/LookfarHelper",
+    "typecheck": "tsc --noEmit -p tsconfig.main.json",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "dist": "npm run build && electron-builder --mac --arm64 --publish never"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

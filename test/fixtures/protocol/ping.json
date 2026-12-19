@@ -1,0 +1,5 @@
+{
+  "version": "0.0.1",
+  "request": { "id": 1, "cmd": "ping", "args": {} },
+  "response": { "id": 1, "ok": true, "result": { "pong": true, "version": "0.0.1" } }
+}

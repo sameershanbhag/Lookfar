@@ -1,0 +1,5 @@
+{
+  "version": "0.0.1",
+  "request": { "id": 7, "cmd": "doesNotExist", "args": {} },
+  "response": { "id": 7, "ok": false, "error": "unknown command: doesNotExist" }
+}
