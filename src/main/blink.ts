@@ -4,6 +4,7 @@ import { HelperClient } from './helper';
 import { log } from './log';
 import { settings } from './settings';
 import { appendEvent } from './stats';
+import { saveBlinkTrace } from './traces';
 import { createPageWindow } from './windows';
 
 const TICK_MS = 60 * 1000;
@@ -90,13 +91,14 @@ export class BlinkScheduler {
     this.sampling = true;
     this.changed();
     try {
-      const result = await this.helper.request<BlinkSampleResult>(
+      const { trace, blinkTimes, ...result } = await this.helper.request<BlinkSampleResult>(
         'sampleBlinks',
-        { seconds },
+        { seconds, trace: true },
         (seconds + 15) * 1000,
       );
       const decision = evaluateSample(result, settings.get().blink.minPerMinute);
       log.info('blink sample', result, decision);
+      if (trace) saveBlinkTrace({ result: { ...result, blinkTimes }, decision, manual, trace });
       if (decision.kind === 'away') {
         appendEvent('blink_sample_away', { ...result, faceRatio: decision.faceRatio });
       } else {

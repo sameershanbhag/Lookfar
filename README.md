@@ -26,7 +26,7 @@ Requires an Apple silicon Mac with macOS 15 or later. Lookfar updates itself.
 
 ## Privacy
 
-Nothing leaves your Mac. There are no accounts and no analytics. When blink checking is on, Lookfar turns on the camera for 30 seconds at a time, counts blinks in memory, and never saves a frame. Break and blink counts are kept in `~/Library/Application Support/Lookfar/events.jsonl` for 90 days.
+Nothing leaves your Mac. There are no accounts and no analytics. When blink checking is on, Lookfar turns on the camera for 30 seconds at a time, counts blinks in memory, and never saves a frame. Break and blink counts are kept in `~/Library/Application Support/Lookfar/events.jsonl` for 90 days. Each blink check also saves its eye-openness numbers (no images) in `~/Library/Logs/Lookfar/blink-traces`, the newest 40 only, so blink counting can be tuned; delete the folder at any time.
 
 ## Development
 

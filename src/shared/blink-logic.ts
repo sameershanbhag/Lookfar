@@ -5,6 +5,10 @@ export interface BlinkSampleResult {
   seconds: number;
   frames: number;
   faceFrames: number;
+  droppedFrames?: number;
+  blinkTimes?: number[];
+  /** Per-frame eye openness (numbers only), present when the sample was asked for a trace. */
+  trace?: { t: number[]; o: (number | null)[]; ms: number[] };
 }
 
 export type BlinkDecision =

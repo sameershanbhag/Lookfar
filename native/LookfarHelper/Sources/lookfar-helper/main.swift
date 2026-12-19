@@ -5,6 +5,37 @@ import LookfarCore
 // lookfar-helper: reads one JSON request per line on stdin, writes one JSON response per line
 // on stdout, logs on stderr. When stdin closes (the app quit or crashed) it cleans up and exits.
 
+// Offline tuning: `lookfar-helper --replay trace.json [minDepth noiseFactor]` re-counts a blink
+// trace the app saved (Logs/Lookfar/blink-traces) and prints the result. No camera, no screen.
+if CommandLine.arguments.count >= 3, CommandLine.arguments[1] == "--replay" {
+    let args = CommandLine.arguments
+    guard let data = FileManager.default.contents(atPath: args[2]),
+          let file = try? JSONDecoder().decode(JSONValue.self, from: data),
+          case .object(let root) = file,
+          let traceJSON = root["trace"], let trace = BlinkTrace(json: traceJSON)
+    else {
+        FileHandle.standardError.write(Data("cannot read a trace from \(args[2])\n".utf8))
+        exit(1)
+    }
+    let minDepth = args.count > 3 ? Double(args[3]) ?? 0.18 : 0.18
+    let noiseFactor = args.count > 4 ? Double(args[4]) ?? 4 : 4
+    let counter = trace.count(with: BlinkCounter(minDepth: minDepth, noiseFactor: noiseFactor))
+    let recorded: JSONValue = { if case .object(let r)? = root["result"] { return r["blinks"] ?? .null }; return .null }()
+    let summary: JSONValue = .object([
+        "blinks": .number(Double(counter.blinks)),
+        "recordedBlinks": recorded,
+        "frames": .number(Double(trace.times.count)),
+        "faceFrames": .number(Double(trace.openness.compactMap { $0 }.count)),
+        "minDepth": .number(minDepth),
+        "noiseFactor": .number(noiseFactor),
+        "blinkTimes": .array(counter.blinkTimes.map { .number(($0 * 1000).rounded() / 1000) }),
+    ])
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = .sortedKeys
+    print(String(decoding: (try? encoder.encode(summary)) ?? Data(), as: UTF8.self))
+    exit(0)
+}
+
 let version = ProcessInfo.processInfo.environment["LOOKFAR_VERSION"] ?? "dev"
 let dispatcher = Dispatcher(version: version)
 let blinkSampler = BlinkSampler()
@@ -30,8 +61,9 @@ screenFilter.startWatching()
 
 dispatcher.registerAsync("sampleBlinks") { args, reply in
     let seconds = min(120, max(5, args["seconds"]?.doubleValue ?? 30))
-    log("blink sample for \(Int(seconds)) s")
-    blinkSampler.sample(seconds: seconds) { result in
+    let trace = args["trace"]?.boolValue ?? false
+    log("blink sample for \(Int(seconds)) s\(trace ? ", with trace" : "")")
+    blinkSampler.sample(seconds: seconds, trace: trace) { result in
         reply(result.map(\.json))
     }
 }

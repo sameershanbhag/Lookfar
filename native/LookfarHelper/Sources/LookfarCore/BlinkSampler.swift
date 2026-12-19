@@ -7,14 +7,23 @@ public struct BlinkSample: Sendable {
     public let seconds: Double
     public let frames: Int
     public let faceFrames: Int
+    public let droppedFrames: Int
+    public let blinkTimes: [Double]
+    public let trace: BlinkTrace?
 
     public var json: JSONValue {
-        .object([
+        var out: [String: JSONValue] = [
             "blinks": .number(Double(blinks)),
             "seconds": .number(seconds),
             "frames": .number(Double(frames)),
             "faceFrames": .number(Double(faceFrames)),
-        ])
+            "droppedFrames": .number(Double(droppedFrames)),
+        ]
+        if let trace {
+            out["blinkTimes"] = .array(blinkTimes.map { .number(($0 * 1000).rounded() / 1000) })
+            out["trace"] = trace.json
+        }
+        return .object(out)
     }
 }
 
@@ -35,28 +44,34 @@ public enum BlinkSamplerError: Error, CustomStringConvertible {
 }
 
 /// Opens the default camera for a fixed time, runs Vision face landmarks on each frame,
-/// and counts blinks. Frames are processed in memory and dropped; nothing is saved.
+/// and counts blinks. Frames are processed in memory and dropped; no image is ever saved.
+/// With `trace`, the per-frame eye-openness numbers come back with the result.
 public final class BlinkSampler: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private let queue = DispatchQueue(label: "lookfar.blink")
     private var session: AVCaptureSession?
     private var counter = BlinkCounter()
+    private var trace: BlinkTrace?
     private var frames = 0
     private var faceFrames = 0
+    private var droppedFrames = 0
+    private var firstFrameTime: Double?
     private var startedAt: TimeInterval = 0
     private var running = false
+    private let request = VNDetectFaceLandmarksRequest()
 
     override public init() { super.init() }
 
-    public func sample(seconds: Double, completion: @escaping @Sendable (Result<BlinkSample, Error>) -> Void) {
+    public func sample(seconds: Double, trace: Bool = false,
+                       completion: @escaping @Sendable (Result<BlinkSample, Error>) -> Void) {
         queue.async {
             guard !self.running else { return completion(.failure(BlinkSamplerError.busy)) }
             switch AVCaptureDevice.authorizationStatus(for: .video) {
             case .authorized:
-                self.start(seconds: seconds, completion: completion)
+                self.start(seconds: seconds, trace: trace, completion: completion)
             case .notDetermined:
                 AVCaptureDevice.requestAccess(for: .video) { granted in
                     self.queue.async {
-                        if granted { self.start(seconds: seconds, completion: completion) }
+                        if granted { self.start(seconds: seconds, trace: trace, completion: completion) }
                         else { completion(.failure(BlinkSamplerError.cameraDenied)) }
                     }
                 }
@@ -71,7 +86,8 @@ public final class BlinkSampler: NSObject, AVCaptureVideoDataOutputSampleBufferD
         queue.sync { self.session?.stopRunning(); self.session = nil; self.running = false }
     }
 
-    private func start(seconds: Double, completion: @escaping @Sendable (Result<BlinkSample, Error>) -> Void) {
+    private func start(seconds: Double, trace: Bool,
+                       completion: @escaping @Sendable (Result<BlinkSample, Error>) -> Void) {
         guard let device = AVCaptureDevice.default(for: .video) else {
             return completion(.failure(BlinkSamplerError.noCamera))
         }
@@ -95,8 +111,11 @@ public final class BlinkSampler: NSObject, AVCaptureVideoDataOutputSampleBufferD
         session.commitConfiguration()
 
         counter = BlinkCounter()
+        self.trace = trace ? BlinkTrace() : nil
         frames = 0
         faceFrames = 0
+        droppedFrames = 0
+        firstFrameTime = nil
         running = true
         self.session = session
         session.startRunning()
@@ -107,25 +126,43 @@ public final class BlinkSampler: NSObject, AVCaptureVideoDataOutputSampleBufferD
             self.session = nil
             self.running = false
             let elapsed = ProcessInfo.processInfo.systemUptime - self.startedAt
+            let start = self.firstFrameTime ?? 0
             completion(.success(BlinkSample(blinks: self.counter.blinks, seconds: elapsed,
-                                            frames: self.frames, faceFrames: self.faceFrames)))
+                                            frames: self.frames, faceFrames: self.faceFrames,
+                                            droppedFrames: self.droppedFrames,
+                                            blinkTimes: self.counter.blinkTimes.map { $0 - start },
+                                            trace: self.trace)))
+            self.trace = nil
         }
+    }
+
+    public func captureOutput(_ output: AVCaptureOutput, didDrop sampleBuffer: CMSampleBuffer,
+                              from connection: AVCaptureConnection) {
+        if running { droppedFrames += 1 }
     }
 
     public func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer,
                               from connection: AVCaptureConnection) {
         guard running, let pixels = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         frames += 1
-        let request = VNDetectFaceLandmarksRequest()
-        let handler = VNImageRequestHandler(cvPixelBuffer: pixels, orientation: .up)
-        guard (try? handler.perform([request])) != nil,
-              let face = request.results?.max(by: { $0.boundingBox.width < $1.boundingBox.width }),
-              let landmarks = face.landmarks,
-              let left = landmarks.leftEye.flatMap({ eyeAspectRatio($0.normalizedPoints) }),
-              let right = landmarks.rightEye.flatMap({ eyeAspectRatio($0.normalizedPoints) })
-        else { return }
-        faceFrames += 1
         let time = CMSampleBufferGetPresentationTimeStamp(sampleBuffer).seconds
-        counter.add(openness: (left + right) / 2, at: time)
+        if firstFrameTime == nil { firstFrameTime = time }
+        let began = ProcessInfo.processInfo.systemUptime
+        let handler = VNImageRequestHandler(cvPixelBuffer: pixels, orientation: .up)
+        var openness: Double?
+        if (try? handler.perform([request])) != nil,
+           let face = request.results?.max(by: { $0.boundingBox.width < $1.boundingBox.width }),
+           let landmarks = face.landmarks,
+           let left = landmarks.leftEye.flatMap({ eyeAspectRatio($0.normalizedPoints) }),
+           let right = landmarks.rightEye.flatMap({ eyeAspectRatio($0.normalizedPoints) }) {
+            openness = (left + right) / 2
+            faceFrames += 1
+            counter.add(openness: openness!, at: time)
+        }
+        if trace != nil {
+            trace!.times.append(time - (firstFrameTime ?? time))
+            trace!.openness.append(openness)
+            trace!.processingMs.append((ProcessInfo.processInfo.systemUptime - began) * 1000)
+        }
     }
 }
